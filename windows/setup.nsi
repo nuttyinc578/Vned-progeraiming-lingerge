@@ -1,4 +1,10 @@
-Target amd64-unicode
+; The Windows NSIS distribution ships only the standard x86 installer stub.
+; Either installer deploys the same x64 launcher and embedded interpreter.
+!if /FileExists "${NSISDIR}\Stubs\zlib-amd64-unicode"
+  Target amd64-unicode
+!else
+  Unicode true
+!endif
 RequestExecutionLevel user
 Name "VNED 2"
 OutFile "..\VNED-Setup-2.0.0.exe"
@@ -37,6 +43,7 @@ SetCompressor /SOLID lzma
 !macroend
 
 Section "VNED"
+  SetRegView 64
   SetOutPath "$INSTDIR"
   File /r "payload\*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
@@ -52,6 +59,7 @@ Section "VNED"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 SectionEnd
 Section "Uninstall"
+  SetRegView 64
   !insertmacro unregister vned
   !insertmacro unregister vn
   !insertmacro unregister vnedpack

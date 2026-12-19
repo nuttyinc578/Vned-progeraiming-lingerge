@@ -13,14 +13,18 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.26.x'
+          cache: false
       - run: python -m unittest discover -s tests -v
-      - name: Build and exercise the installer
+      - name: Build the installer
         shell: pwsh
         run: |
           choco install nsis -y --no-progress
           $env:PATH += ";$([Environment]::GetFolderPath('ProgramFilesX86'))\NSIS"
           python windows/build.py
           if ($LASTEXITCODE) { throw 'Build failed' }
+      - name: Install, check associations, run a package and uninstall
+        shell: pwsh
+        run: |
           $setup = Start-Process .\dist\VNED-Setup-2.0.0.exe -ArgumentList '/S' -Wait -PassThru
           if ($setup.ExitCode) { throw 'Setup failed' }
           $folder = "$env:LOCALAPPDATA\Programs\VNED"
