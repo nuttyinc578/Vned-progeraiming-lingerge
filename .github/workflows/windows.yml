@@ -1,0 +1,41 @@
+name: VNED Windows x64
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+      - run: python -m unittest discover -s tests -v
+      - name: Build and exercise the installer
+        shell: pwsh
+        run: |
+          choco install nsis -y --no-progress
+          $env:PATH += ";$([Environment]::GetFolderPath('ProgramFilesX86'))\NSIS"
+          python windows/build.py
+          if ($LASTEXITCODE) { throw 'Build failed' }
+          $setup = Start-Process .\dist\VNED-Setup-2.0.0.exe -ArgumentList '/S' -Wait -PassThru
+          if ($setup.ExitCode) { throw 'Setup failed' }
+          $folder = "$env:LOCALAPPDATA\Programs\VNED"
+          foreach ($extension in 'vn','vned','vnedpack','vfdn') {
+            $command = (Get-Item "HKCU:\Software\Classes\VNED.$extension\shell\open\command").GetValue('')
+            if (!$command.Contains('vned.exe" --open -- "%1"')) { throw "Invalid association for $extension" }
+          }
+          & "$folder\vned.exe" --pack examples demo.vnedpack
+          if ($LASTEXITCODE) { throw 'Pack failed' }
+          $output = & "$folder\vned.exe" demo.vnedpack
+          if ($output -notcontains 'Total: 55') { throw 'Wrong program output' }
+          Start-Process "$folder\Uninstall.exe" -ArgumentList '/S' -Wait
+          if (Test-Path "$folder\vned.exe") { throw 'Uninstall failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VNED-Windows-x64
+          path: dist/VNED-Setup-2.0.0.exe
+          if-no-files-found: error

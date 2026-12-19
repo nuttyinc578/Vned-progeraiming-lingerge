@@ -1,0 +1,8 @@
+# A small report. Try changing the numbers.
+IMPORT mathutils
+SET squares []
+FOR i IN range(1, 6)
+    APPEND squares square(i)
+END
+PRINT squares
+PRINT "Total: " + str(sum(squares))
