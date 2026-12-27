@@ -1,5 +1,13 @@
 name: VNED Windows x64
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      upload_draft:
+        description: Attach the tested installer to the matching v2.0.0 release draft
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -43,3 +51,26 @@ jobs:
           name: VNED-Windows-x64
           path: dist/VNED-Setup-2.0.0.exe
           if-no-files-found: error
+
+  upload-draft:
+    if: github.event_name == 'workflow_dispatch' && inputs.upload_draft && github.ref == 'refs/heads/main'
+    needs: installer
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: VNED-Windows-x64
+      - name: Attach the tested build to a matching draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          installer=VNED-Setup-2.0.0.exe
+          tag=v2.0.0
+          gh release view "$tag" --json isDraft,targetCommitish |
+            jq -e --arg sha "$GITHUB_SHA" '.isDraft and .targetCommitish == $sha'
+          sha256sum "$installer" | tee SHA256SUMS.txt
+          gh release upload "$tag" "$installer" SHA256SUMS.txt
